@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Collector</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20260710b" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <p class="eyebrow">ContentOS · MediaOS</p>
+        <h1>Media Collector</h1>
+        <p class="subtitle">Biblioteca inteligente de clipes para agentes de IA</p>
+      </div>
+      <div class="stats" id="stats">
+        <div class="stat-card">
+          <span>Vídeos</span>
+          <strong id="stat-videos">0</strong>
+        </div>
+        <div class="stat-card">
+          <span>Coletas</span>
+          <strong id="stat-collections">0</strong>
+        </div>
+        <div class="stat-card">
+          <span>Processados</span>
+          <strong id="stat-processed">0</strong>
+        </div>
+        <div class="stat-card">
+          <span>Cenas</span>
+          <strong id="stat-scenes">0</strong>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="collect">Pesquisar</button>
+      <button class="tab" data-tab="library">Biblioteca</button>
+      <button class="tab" data-tab="jobs">Coletas</button>
+      <button class="tab" data-tab="schedules">Agendamentos</button>
+      <button class="tab" data-tab="dashboard">Dashboard</button>
+    </nav>
+
+    <main>
+      <section class="panel active" id="panel-collect">
+        <form id="collect-form" class="form-grid">
+          <label class="field span-2">
+            <span>Tema</span>
+            <input type="text" name="theme" placeholder="GTA 6" required />
+          </label>
+
+          <label class="field">
+            <span>Quantidade (salvos na biblioteca)</span>
+            <input type="number" name="quantity" value="50" min="1" max="500" />
+          </label>
+
+          <fieldset class="field span-2">
+            <span>Idioma</span>
+            <div class="checks">
+              <label><input type="checkbox" name="lang_pt" checked /> Português</label>
+              <label><input type="checkbox" name="lang_en" /> Inglês</label>
+              <label><input type="checkbox" name="lang_es" /> Espanhol</label>
+            </div>
+          </fieldset>
+
+          <label class="field">
+            <span>Duração mínima (s)</span>
+            <input type="number" name="min_duration" min="0" step="0.1" placeholder="Opcional" />
+          </label>
+
+          <label class="field">
+            <span>Duração máxima (s)</span>
+            <input type="number" name="max_duration" value="60" min="1" step="0.1" />
+          </label>
+
+          <label class="field">
+            <span>Resolução mínima (largura)</span>
+            <input type="number" name="min_resolution_w" value="1080" />
+          </label>
+
+          <label class="field">
+            <span>Resolução mínima (altura)</span>
+            <input type="number" name="min_resolution_h" value="1920" />
+          </label>
+
+          <fieldset class="field span-2">
+            <span>Tipo de mídia</span>
+            <div class="checks">
+              <label><input type="radio" name="media_filter" value="video" checked /> Só vídeos</label>
+              <label><input type="radio" name="media_filter" value="image" /> Só imagens</label>
+              <label><input type="radio" name="media_filter" value="all" /> Vídeos e imagens</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="field span-2">
+            <span>Fontes</span>
+            <div class="checks">
+              <label><input type="checkbox" name="source_tiktok" checked /> TikTok</label>
+              <label><input type="checkbox" name="source_youtube" checked /> YouTube Shorts</label>
+              <label><input type="checkbox" name="source_bilibili" /> Bilibili</label>
+              <label><input type="checkbox" name="source_pexels" /> Pexels (API key)</label>
+              <label><input type="checkbox" name="source_pixabay" /> Pixabay (API key)</label>
+              <label><input type="checkbox" name="source_mixkit" /> Mixkit (stock)</label>
+              <label><input type="checkbox" name="source_coverr" /> Coverr (stock)</label>
+              <label><input type="checkbox" name="source_pinterest" /> Pinterest</label>
+              <label><input type="checkbox" name="source_unsplash" /> Unsplash (API key)</label>
+              <label><input type="checkbox" name="source_videvo" /> Videvo (stock)</label>
+              <label><input type="checkbox" name="source_reddit" /> Reddit</label>
+              <label><input type="checkbox" name="source_auto" /> Auto (melhores fontes por reputação)</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="field span-2">
+            <span>Prévia de descoberta</span>
+            <div class="checks">
+              <button type="button" id="preview-discovery" class="primary">Pré-visualizar URLs</button>
+              <p class="result-count" id="preview-result"></p>
+            </div>
+          </fieldset>
+
+          <fieldset class="field span-2">
+            <span>Opcoes</span>
+            <div class="checks grid-checks">
+              <label><input type="checkbox" name="skip_duplicates" checked /> Ignorar mídias repetidas</label>
+              <label><input type="checkbox" name="download_subtitles" /> Baixar arquivo de legenda (.vtt/.srt)</label>
+              <label><input type="checkbox" name="only_without_subtitles" checked /> Só vídeos sem legenda (arquivo ou queimada na tela)</label>
+              <label><input type="checkbox" name="skip_react_videos" checked /> Ignorar reacts / pessoa na frente (split-screen cima/baixo e facecam)</label>
+              <label><input type="checkbox" name="require_theme_relevance" checked /> Agente de relevância (só conteúdo do tema)</label>
+              <label><input type="checkbox" name="download_music" /> Salvar faixa de áudio separada (pasta audio/)</label>
+              <label><input type="checkbox" name="strip_audio" /> Baixar sem áudio (vídeo mudo)</label>
+              <label><input type="checkbox" name="save_thumbnail" checked /> Salvar miniatura</label>
+              <label><input type="checkbox" name="save_comments" checked /> Salvar comentários</label>
+              <label><input type="checkbox" name="save_stats" checked /> Salvar estatísticas</label>
+              <label><input type="checkbox" name="remove_watermark" checked /> Remover logo/marca d'água</label>
+              <label><input type="checkbox" name="strip_metadata" checked /> Remover metadados</label>
+            </div>
+          </fieldset>
+
+          <button type="submit" class="primary span-2">INICIAR</button>
+        </form>
+      </section>
+
+      <section class="panel" id="panel-library">
+        <div class="search-bar">
+          <input type="search" id="library-query" placeholder='Busca híbrida: "homem em Dubai ao pôr do sol"...' />
+          <label class="inline-check"><input type="checkbox" id="semantic-mode" checked /> IA semântica</label>
+          <button id="library-search" class="primary">Buscar</button>
+          <button id="library-recommend" type="button">Recomendar</button>
+        </div>
+        <p class="result-count" id="library-count"></p>
+        <div class="video-grid" id="video-grid"></div>
+      </section>
+
+      <section class="panel" id="panel-jobs">
+        <div class="jobs-list" id="jobs-list"></div>
+      </section>
+
+      <section class="panel" id="panel-schedules">
+        <form id="schedule-form" class="form-grid">
+          <label class="field span-2">
+            <span>Nome do agendamento</span>
+            <input type="text" name="name" placeholder="GTA 6 diario" required />
+          </label>
+          <label class="field">
+            <span>Tema</span>
+            <input type="text" name="theme" placeholder="GTA 6" required />
+          </label>
+          <label class="field">
+            <span>Quantidade</span>
+            <input type="number" name="quantity" value="100" min="1" max="500" />
+          </label>
+          <label class="field">
+            <span>Hora</span>
+            <input type="number" name="hour" value="8" min="0" max="23" />
+          </label>
+          <label class="field">
+            <span>Minuto</span>
+            <input type="number" name="minute" value="0" min="0" max="59" />
+          </label>
+          <button type="submit" class="primary span-2">CRIAR AGENDAMENTO</button>
+        </form>
+        <div class="jobs-list" id="schedules-list"></div>
+      </section>
+
+      <section class="panel" id="panel-dashboard">
+        <label class="field span-2">
+          <span>API Key (opcional — necessária se REQUIRE_API_KEY estiver ativo)</span>
+          <input type="password" id="api-key-input" placeholder="X-Api-Key" autocomplete="off" />
+        </label>
+        <div class="dashboard-grid" id="dashboard-grid"></div>
+        <h3 class="section-title">Webhooks ContentOS</h3>
+        <form id="webhook-form" class="form-grid">
+          <label class="field">
+            <span>Nome</span>
+            <input type="text" name="name" placeholder="ContentOS principal" required />
+          </label>
+          <label class="field">
+            <span>URL</span>
+            <input type="url" name="url" placeholder="http://localhost:9000/webhook/media" required />
+          </label>
+          <button type="submit" class="primary span-2">ADICIONAR WEBHOOK</button>
+        </form>
+        <div class="jobs-list" id="webhooks-list"></div>
+        <div class="admin-actions">
+          <button id="run-cluster" class="primary">Executar clustering</button>
+          <button id="load-duplicates">Ver duplicados</button>
+          <button id="load-clusters">Explorar clusters</button>
+          <button id="load-styles">Estilos</button>
+          <button id="load-objects">Objetos</button>
+          <button id="load-cache-stats">Cache semântico</button>
+          <button id="load-plugins">Plugins ML</button>
+          <button id="load-scale">Escala</button>
+          <button id="preview-cleanup">Ver temporários</button>
+        </div>
+        <div class="jobs-list" id="duplicates-list"></div>
+        <div class="jobs-list" id="clusters-list"></div>
+        <div class="jobs-list" id="styles-list"></div>
+        <div class="jobs-list" id="objects-list"></div>
+        <div class="jobs-list" id="plugins-list"></div>
+        <div class="jobs-list" id="scale-list"></div>
+        <div class="jobs-list" id="cleanup-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <template id="video-card-template">
+    <article class="video-card">
+      <div class="thumb-wrap">
+        <img alt="" />
+        <span class="badge source"></span>
+      </div>
+      <div class="video-body">
+        <h3></h3>
+        <p class="meta"></p>
+        <p class="tags"></p>
+        <p class="processing"></p>
+        <button type="button" class="similar-btn">Similares</button>
+        <button type="button" class="graph-btn">Grafo</button>
+        <button type="button" class="plugins-btn">Plugins</button>
+      </div>
+    </article>
+  </template>
+
+  <script src="/static/app.js?v=20260711a"></script>
+</body>
+</html>

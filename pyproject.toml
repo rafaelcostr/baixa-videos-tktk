@@ -1,0 +1,39 @@
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+asyncio_mode = "auto"
+markers = [
+    "unit: testes isolados, rápidos e sem infraestrutura externa",
+    "integration: testes que integram API, banco ou múltiplos componentes",
+    "external: testes que acessam serviços externos ou a internet",
+    "redis: testes que exigem uma instância Redis",
+    "postgres: testes que exigem PostgreSQL",
+    "smoke: validação real e controlada do fluxo principal",
+]
+filterwarnings = [
+    "ignore:'asyncio.get_event_loop_policy' is deprecated.*:DeprecationWarning:pytest_asyncio.plugin",
+    "ignore:'asyncio.set_event_loop_policy' is deprecated.*:DeprecationWarning:pytest_asyncio.plugin",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+omit = ["*/__pycache__/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+precision = 1
+fail_under = 23
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+exclude = ["data", "media"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
