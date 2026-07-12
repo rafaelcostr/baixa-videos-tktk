@@ -34,6 +34,18 @@ Cobertura obrigatória:
 python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-report=html
 ```
 
+Smoke test real mínimo (internet, download, FFmpeg, YOLO e banco):
+
+```powershell
+python scripts/smoke_real_collection.py `
+  --theme "smoke pipeline real" `
+  --source smoke `
+  --url "https://samplelib.com/lib/preview/mp4/sample-5s.mp4"
+```
+
+O comando cria uma coleta e um item reais na biblioteca configurada. Use uma URL pública
+pequena e execute conscientemente em ambientes de desenvolvimento ou homologação.
+
 O piso obrigatório atual é 41%, alcançado após a cobertura dos fluxos críticos de pipeline, inteligência, catálogo e plugins. Ele deve subir junto com as próximas etapas e nunca ser reduzido para acomodar regressões.
 
 ## Marcadores
