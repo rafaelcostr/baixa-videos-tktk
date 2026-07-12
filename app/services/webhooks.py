@@ -6,12 +6,13 @@ import hmac
 import json
 import logging
 from datetime import datetime, timezone
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import validate_resolved_external_url
+from app.core.security import resolve_external_url
 from app.database.models import Webhook
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ async def dispatch_webhook(
 
 async def _send_webhook(url: str, event: str, payload: dict, secret: str | None) -> None:
     try:
-        await asyncio.to_thread(validate_resolved_external_url, url)
+        cleaned_url, approved_ips = await asyncio.to_thread(resolve_external_url, url)
     except ValueError as exc:
         logger.warning("Webhook bloqueado (URL inválida) %s: %s", url, exc)
         return
@@ -55,12 +56,36 @@ async def _send_webhook(url: str, event: str, payload: dict, secret: str | None)
             secret.encode(), encoded, hashlib.sha256
         ).hexdigest()
 
-    try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
-            response = await client.post(url, json=body, headers=headers)
-            response.raise_for_status()
-    except Exception as exc:
-        logger.warning("Webhook falhou para %s: %s", url, exc)
+    parsed = urlsplit(cleaned_url)
+    host = parsed.hostname or ""
+    default_port = 443 if parsed.scheme == "https" else 80
+    port = parsed.port or default_port
+    host_header = host if port == default_port else f"{host}:{port}"
+    headers["Host"] = host_header
+
+    last_error = None
+    async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
+        for ip in approved_ips:
+            ip_host = f"[{ip}]" if ":" in ip else ip
+            pinned_url = urlunsplit(
+                (parsed.scheme, f"{ip_host}:{port}", parsed.path, parsed.query, "")
+            )
+            try:
+                response = await client.post(
+                    pinned_url,
+                    json=body,
+                    headers=headers,
+                    extensions={"sni_hostname": host.encode("ascii")},
+                )
+                response.raise_for_status()
+                return
+            except httpx.TransportError as exc:
+                last_error = exc
+                continue
+            except Exception as exc:
+                logger.warning("Webhook falhou para %s: %s", url, exc)
+                return
+    logger.warning("Webhook falhou para %s: %s", url, last_error)
 
 
 async def record_sync_event(

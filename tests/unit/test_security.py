@@ -4,6 +4,7 @@ import pytest
 
 from app.core.security import (
     is_path_under_root,
+    resolve_external_url,
     validate_external_url,
     validate_resolved_external_url,
     validate_theme,
@@ -60,6 +61,10 @@ def test_resolved_url_accepts_public_dns_result(monkeypatch):
     )
 
     assert validate_resolved_external_url("https://example.com/hook") == "https://example.com/hook"
+    assert resolve_external_url("https://example.com/hook") == (
+        "https://example.com/hook",
+        ["93.184.216.34"],
+    )
 
 
 def test_is_path_under_root(tmp_path):

@@ -52,6 +52,12 @@ def validate_external_url(url: str) -> str:
 
 def validate_resolved_external_url(url: str) -> str:
     """Valida também os IPs retornados pelo DNS antes de uma conexão externa."""
+    resolve_external_url(url)
+    return url.strip()
+
+
+def resolve_external_url(url: str) -> tuple[str, list[str]]:
+    """Valida a URL e devolve os IPs públicos aprovados para conexão fixada."""
     cleaned = validate_external_url(url)
     parsed = urlparse(cleaned)
     host = parsed.hostname or ""
@@ -65,6 +71,7 @@ def validate_resolved_external_url(url: str) -> str:
     if not addresses:
         raise ValueError("Host não possui endereço válido")
 
+    approved: list[str] = []
     for address in addresses:
         ip = ipaddress.ip_address(address[4][0])
         if (
@@ -76,7 +83,10 @@ def validate_resolved_external_url(url: str) -> str:
             or ip.is_multicast
         ):
             raise ValueError("URL resolve para uma rede não permitida")
-    return cleaned
+        normalized = str(ip)
+        if normalized not in approved:
+            approved.append(normalized)
+    return cleaned, approved
 
 
 def is_path_under_root(path: str, root: str) -> bool:
