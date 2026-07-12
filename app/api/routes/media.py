@@ -188,7 +188,12 @@ async def reprocess_media(
                 )
             await inner.commit()
 
-    await job_queue.enqueue(job, label=f"reprocess-{len(unique_ids)}")
+    await job_queue.enqueue_task(
+        "reprocess",
+        {"video_ids": unique_ids},
+        job,
+        label=f"reprocess-{len(unique_ids)}",
+    )
     return MediaReprocessResponse(ok=True, queued=len(unique_ids), video_ids=unique_ids)
 
 

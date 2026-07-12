@@ -53,7 +53,12 @@ async def run_scheduled_job(job_id: int) -> None:
         async def run_job():
             await pipeline.run(collection.id)
 
-        await job_queue.enqueue(run_job, label=f"scheduled-{collection.id}")
+        await job_queue.enqueue_task(
+            "collection",
+            {"collection_id": collection.id},
+            run_job,
+            label=f"scheduled-{collection.id}",
+        )
 
 
 def _cron_days(days_csv: str) -> str:

@@ -27,6 +27,10 @@ class JobQueueProtocol(Protocol):
 
     async def enqueue(self, job: JobCallable, *, label: str = "job") -> None: ...
 
+    async def enqueue_task(
+        self, task: str, payload: dict, local_job: JobCallable, *, label: str
+    ) -> None: ...
+
     @property
     def queue_size(self) -> int: ...
 
@@ -63,6 +67,11 @@ class MemoryJobQueue:
         await self._queue.put(job)
         logger.info("Job enfileirado: %s (fila=%s)", label, self._queue.qsize())
 
+    async def enqueue_task(
+        self, task: str, payload: dict, local_job: JobCallable, *, label: str
+    ) -> None:
+        await self.enqueue(local_job, label=label)
+
     @property
     def queue_size(self) -> int:
         return self._queue.qsize()
@@ -76,6 +85,15 @@ class MemoryJobQueue:
             "failed": self.failed_jobs,
             "workers": self.workers,
         }
+
+    async def operational_status(self) -> dict:
+        return self.status()
+
+    async def list_dead_jobs(self, limit: int = 50) -> list[dict]:
+        return []
+
+    async def retry_dead_job(self, job_id: str) -> bool:
+        return False
 
     async def _worker(self, worker_id: int) -> None:
         while True:
@@ -97,12 +115,7 @@ class MemoryJobQueue:
 
 
 class RedisJobQueue(MemoryJobQueue):
-    """Fila local + espelho Redis para coordenação/observabilidade.
-
-    Callables continuam executando neste processo (compatível com a API atual).
-    Payloads nomeados também são publicados em Redis para workers externos
-    (`python -m app.workers.redis_worker`).
-    """
+    """Publica jobs serializáveis para workers externos quando Redis está saudável."""
 
     def __init__(self, workers: int = 2) -> None:
         super().__init__(workers=workers)
@@ -126,20 +139,33 @@ class RedisJobQueue(MemoryJobQueue):
         try:
             await self._get_redis()
             logger.info("Redis conectado: %s", settings.redis_url)
+            self._running = True
         except Exception as exc:
             logger.warning("Redis indisponível (%s) — usando só fila em memória", exc)
             self.backend = "redis_fallback_memory"
-        await super().start()
+            await super().start()
 
     async def shutdown(self) -> None:
-        await super().shutdown()
+        if self.backend == "redis_fallback_memory":
+            await super().shutdown()
+        else:
+            self._running = False
         if self._redis is not None:
             await self._redis.aclose()
             self._redis = None
 
     async def enqueue(self, job: JobCallable, *, label: str = "job") -> None:
+        if self.backend == "redis":
+            raise RuntimeError("Backend Redis exige enqueue_task com tarefa serializável")
         await super().enqueue(job, label=label)
-        await self._publish_meta(label)
+
+    async def enqueue_task(
+        self, task: str, payload: dict, local_job: JobCallable, *, label: str
+    ) -> None:
+        if self.backend == "redis":
+            await self.enqueue_named(task, payload, label=label)
+            return
+        await super().enqueue_task(task, payload, local_job, label=label)
 
     async def enqueue_named(self, task: str, payload: dict, *, label: str | None = None) -> None:
         """Publica tarefa serializável para workers Redis externos."""
@@ -147,6 +173,7 @@ class RedisJobQueue(MemoryJobQueue):
         try:
             client = await self._get_redis()
             await client.lpush(settings.redis_queue_key, body)
+            await client.hincrby("mediaos:queue:stats", "enqueued", 1)
             logger.info("Job Redis publicado: %s", label or task)
         except Exception as exc:
             logger.warning("Falha ao publicar no Redis: %s", exc)
@@ -169,7 +196,65 @@ class RedisJobQueue(MemoryJobQueue):
         data = super().status()
         data["redis_url"] = settings.redis_url
         data["redis_queue_key"] = settings.redis_queue_key
+        data["processing_key"] = f"{settings.redis_queue_key}:processing"
+        data["dead_key"] = f"{settings.redis_queue_key}:dead"
         return data
+
+    async def operational_status(self) -> dict:
+        data = self.status()
+        if self.backend != "redis":
+            return data
+        client = await self._get_redis()
+        queue = settings.redis_queue_key
+        data.update(
+            {
+                "size": await client.llen(queue),
+                "processing": await client.llen(f"{queue}:processing"),
+                "delayed": await client.zcard(f"{queue}:delayed"),
+                "dead": await client.llen(f"{queue}:dead"),
+            }
+        )
+        return data
+
+    async def list_dead_jobs(self, limit: int = 50) -> list[dict]:
+        if self.backend != "redis":
+            return []
+        client = await self._get_redis()
+        rows = await client.lrange(f"{settings.redis_queue_key}:dead", 0, max(0, limit - 1))
+        jobs = []
+        for raw in rows:
+            try:
+                jobs.append(json.loads(raw))
+            except json.JSONDecodeError:
+                jobs.append({"job_id": None, "raw": raw, "invalid": True})
+        return jobs
+
+    async def retry_dead_job(self, job_id: str) -> bool:
+        if self.backend != "redis":
+            return False
+        client = await self._get_redis()
+        dead_key = f"{settings.redis_queue_key}:dead"
+        for raw in await client.lrange(dead_key, 0, -1):
+            try:
+                job = JobEnvelope.from_json(raw)
+            except (ValueError, TypeError, json.JSONDecodeError):
+                continue
+            if job.job_id != job_id:
+                continue
+            if not await client.lrem(dead_key, 1, raw):
+                return False
+            retry = JobEnvelope(
+                task=job.task,
+                payload=job.payload,
+                label=job.label,
+                job_id=job.job_id,
+                attempt=1,
+                max_attempts=job.max_attempts,
+                created_at=job.created_at,
+            )
+            await client.lpush(settings.redis_queue_key, retry.to_json())
+            return True
+        return False
 
 
 def create_job_queue() -> MemoryJobQueue:

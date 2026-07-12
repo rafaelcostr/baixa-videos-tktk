@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,18 +40,25 @@ async def reindex_all(_: None = Depends(require_api_key)):
             for video_id in result.scalars().all():
                 await reanalyze_video(session, video_id)
 
-    await job_queue.enqueue(job, label="reindex-all")
+    await job_queue.enqueue_task("reindex_all", {}, job, label="reindex-all")
     return {"ok": True, "message": "Reindex enfileirado"}
 
 
 @router.get("/queue")
 async def queue_status(_: None = Depends(require_api_key)):
-    return {
-        "size": job_queue.queue_size,
-        "active": job_queue.active_jobs,
-        "completed": job_queue.completed_jobs,
-        "failed": job_queue.failed_jobs,
-    }
+    return await job_queue.operational_status()
+
+
+@router.get("/queue/dead")
+async def dead_jobs(limit: int = 50, _: None = Depends(require_api_key)):
+    return {"items": await job_queue.list_dead_jobs(limit=max(1, min(limit, 200)))}
+
+
+@router.post("/queue/dead/{job_id}/retry")
+async def retry_dead_job(job_id: str, _: None = Depends(require_api_key)):
+    if not await job_queue.retry_dead_job(job_id):
+        raise HTTPException(status_code=404, detail="Job não encontrado na dead-letter")
+    return {"ok": True, "job_id": job_id}
 
 
 @router.get("/storage")

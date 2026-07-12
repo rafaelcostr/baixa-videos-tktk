@@ -62,7 +62,9 @@ async def reanalyze_video_endpoint(
         async with SessionLocal() as inner:
             await reanalyze_video(inner, video_id)
 
-    await job_queue.enqueue(job, label=f"reanalyze-{video_id}")
+    await job_queue.enqueue_task(
+        "reanalyze", {"video_id": video_id}, job, label=f"reanalyze-{video_id}"
+    )
     video.processing_status = "processing"
     await session.commit()
     await session.refresh(video)

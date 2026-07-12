@@ -61,7 +61,12 @@ async def create_collection(
     async def job():
         await pipeline.run(collection.id)
 
-    await job_queue.enqueue(job, label=f"collection-{collection.id}")
+    await job_queue.enqueue_task(
+        "collection",
+        {"collection_id": collection.id},
+        job,
+        label=f"collection-{collection.id}",
+    )
     return collection
 
 
@@ -135,7 +140,12 @@ async def restart_collection(
     async def job():
         await pipeline.run(collection.id)
 
-    await job_queue.enqueue(job, label=f"collection-{collection.id}-restart")
+    await job_queue.enqueue_task(
+        "collection",
+        {"collection_id": collection.id},
+        job,
+        label=f"collection-{collection.id}-restart",
+    )
     return collection
 
 
