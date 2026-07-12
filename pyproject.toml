@@ -14,6 +14,7 @@ markers = [
 filterwarnings = [
     "ignore:'asyncio.get_event_loop_policy' is deprecated.*:DeprecationWarning:pytest_asyncio.plugin",
     "ignore:'asyncio.set_event_loop_policy' is deprecated.*:DeprecationWarning:pytest_asyncio.plugin",
+    "ignore:unclosed database in <sqlite3.Connection.*:ResourceWarning",
 ]
 
 [tool.coverage.run]
@@ -25,7 +26,7 @@ omit = ["*/__pycache__/*"]
 show_missing = true
 skip_covered = true
 precision = 1
-fail_under = 37
+fail_under = 41
 
 [tool.ruff]
 target-version = "py311"

@@ -34,7 +34,7 @@ Cobertura obrigatória:
 python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-report=html
 ```
 
-O piso obrigatório atual é 37%, alcançado após os testes de integração e a cobertura dos fluxos críticos de descoberta e pipeline. Ele deve subir junto com as próximas etapas e nunca ser reduzido para acomodar regressões.
+O piso obrigatório atual é 41%, alcançado após a cobertura dos fluxos críticos de pipeline, inteligência, catálogo e plugins. Ele deve subir junto com as próximas etapas e nunca ser reduzido para acomodar regressões.
 
 ## Marcadores
 

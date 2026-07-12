@@ -1,10 +1,10 @@
+import asyncio
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import settings
-from app.database.migrate import migrate_schema
-from app.database.models import Base
+from app.database.alembic_runner import upgrade_database
 
 
 def _engine_kwargs() -> dict:
@@ -28,9 +28,7 @@ def database_dialect() -> str:
 
 
 async def init_db() -> None:
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        await migrate_schema(conn)
+    await asyncio.to_thread(upgrade_database, settings.database_url)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

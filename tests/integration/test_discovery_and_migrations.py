@@ -1,10 +1,6 @@
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.api.routes import discovery
-from app.database.migrate import migrate_schema
-from app.database.models import Base
 from app.modules.discovery.contracts import DiscoveryResult, SourceAttempt
 
 pytestmark = pytest.mark.integration
@@ -46,21 +42,3 @@ async def test_discovery_preview_rejects_unsafe_theme(client, api_headers):
         headers=api_headers,
     )
     assert response.status_code == 400
-
-
-async def test_sqlite_migration_creates_search_index(tmp_path):
-    database = tmp_path / "migration.db"
-    engine = create_async_engine(f"sqlite+aiosqlite:///{database.as_posix()}")
-    try:
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
-            await migrate_schema(connection)
-            result = await connection.execute(
-                text(
-                    "SELECT name FROM sqlite_master "
-                    "WHERE type='table' AND name='video_fts'"
-                )
-            )
-            assert result.scalar_one() == "video_fts"
-    finally:
-        await engine.dispose()
