@@ -25,7 +25,32 @@ class CollectionCreate(BaseModel):
     skip_react_videos: bool = True
     require_theme_relevance: bool = True
     sources: list[str] = Field(default_factory=lambda: ["tiktok", "youtube_shorts"])
+    # Coleta de perfil Instagram (aba Instagram)
+    instagram_profile_url: str | None = None
+    instagram_download_avatar: bool = False
+    instagram_download_reels: bool = False
+    instagram_download_posts: bool = False
 
+
+class InstagramProfileCreate(BaseModel):
+    profile_url: str = Field(min_length=2, max_length=512)
+    # 0 = todas as mídias disponíveis (cap interno de segurança)
+    quantity: int = Field(default=50, ge=0, le=500)
+    download_avatar: bool = True
+    download_reels: bool = True
+    download_posts: bool = True
+    skip_duplicates: bool = True
+    save_thumbnail: bool = True
+    save_comments: bool = False
+    save_stats: bool = True
+    remove_watermark: bool = False
+    strip_metadata: bool = True
+    min_resolution_w: int = 0
+    min_resolution_h: int = 0
+    max_duration: float | None = 600
+
+
+INSTAGRAM_PROFILE_ALL_QUANTITY = 500
 
 class CollectionResponse(BaseModel):
     id: int

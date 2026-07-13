@@ -65,6 +65,10 @@ def _ensure_legacy_columns(bind):
             sa.Column("only_without_subtitles", sa.Boolean(), server_default=sa.false()),
             sa.Column("skip_react_videos", sa.Boolean(), server_default=sa.false()),
             sa.Column("require_theme_relevance", sa.Boolean(), server_default=sa.true()),
+            sa.Column("instagram_profile_url", sa.Text()),
+            sa.Column("instagram_download_avatar", sa.Boolean(), server_default=sa.false()),
+            sa.Column("instagram_download_reels", sa.Boolean(), server_default=sa.false()),
+            sa.Column("instagram_download_posts", sa.Boolean(), server_default=sa.false()),
         ],
         "video_analysis": [
             sa.Column("visual_objects", sa.Text()),

@@ -495,6 +495,70 @@ document.getElementById("collect-form").addEventListener("submit", async (event)
   }
 });
 
+document.getElementById("ig-quantity-all")?.addEventListener("change", (event) => {
+  const input = document.getElementById("ig-quantity");
+  if (!input) return;
+  const all = event.currentTarget.checked;
+  if (all) {
+    input.dataset.prevValue = input.value || "50";
+    input.type = "text";
+    input.value = "∞";
+    input.disabled = true;
+    input.removeAttribute("required");
+  } else {
+    input.type = "number";
+    input.value = input.dataset.prevValue || "50";
+    input.disabled = false;
+    input.setAttribute("required", "required");
+  }
+});
+
+document.getElementById("instagram-profile-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const resultEl = document.getElementById("instagram-profile-result");
+  const button = form.querySelector("button[type='submit']");
+  button.disabled = true;
+  button.textContent = "INICIANDO...";
+  if (resultEl) resultEl.textContent = "";
+
+  const quantityAll = Boolean(data.get("quantity_all"));
+  const payload = {
+    profile_url: String(data.get("profile_url") || "").trim(),
+    quantity: quantityAll ? 0 : Math.min(500, Math.max(1, Number(data.get("quantity")) || 50)),
+    max_duration: data.get("max_duration") ? Number(data.get("max_duration")) : 600,
+    download_avatar: Boolean(data.get("download_avatar")),
+    download_reels: Boolean(data.get("download_reels")),
+    download_posts: Boolean(data.get("download_posts")),
+    skip_duplicates: Boolean(data.get("skip_duplicates")),
+    save_thumbnail: Boolean(data.get("save_thumbnail")),
+    save_stats: Boolean(data.get("save_stats")),
+    strip_metadata: Boolean(data.get("strip_metadata")),
+    remove_watermark: Boolean(data.get("remove_watermark")),
+    save_comments: Boolean(data.get("save_comments")),
+  };
+
+  try {
+    const job = await fetchJSON("/api/collections/instagram-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (resultEl) {
+      resultEl.textContent = `Coleta ${job.id} iniciada para ${job.theme}. Acompanhe em Coletas.`;
+    }
+    document.querySelector('.tab[data-tab="jobs"]').click();
+    await loadStats();
+  } catch (error) {
+    if (resultEl) resultEl.textContent = error.message;
+    else alert(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "BAIXAR PERFIL INSTAGRAM";
+  }
+});
+
 document.getElementById("schedule-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -75,6 +75,7 @@ async def is_perceptual_duplicate(
 
 _YT_ID = re.compile(r"(?:v=|/shorts/|/embed/|youtu\.be/)([A-Za-z0-9_-]{6,})")
 _TT_ID = re.compile(r"/video/(\d+)")
+_IG_ID = re.compile(r"instagram\.com/(?:reel|p|tv)/([A-Za-z0-9_-]+)", re.I)
 
 
 def canonical_content_key(url: str | None, info: dict | None = None) -> str | None:
@@ -84,9 +85,16 @@ def canonical_content_key(url: str | None, info: dict | None = None) -> str | No
     extractor = str(info.get("extractor") or info.get("extractor_key") or "").lower()
     webpage = (info.get("webpage_url") or url or "").strip()
 
-    if platform_id and ("tiktok" in extractor or "youtube" in extractor or "bilibili" in extractor):
+    if platform_id and (
+        "tiktok" in extractor
+        or "youtube" in extractor
+        or "bilibili" in extractor
+        or "instagram" in extractor
+    ):
         if "bilibili" in extractor:
             return f"bilibili:{platform_id}"
+        if "instagram" in extractor:
+            return f"instagram:{platform_id}"
         kind = "tiktok" if "tiktok" in extractor else "youtube"
         return f"{kind}:{platform_id}"
 
@@ -100,6 +108,9 @@ def canonical_content_key(url: str | None, info: dict | None = None) -> str | No
         bili = re.search(r"bilibili\.com/video/(BV[\w]+|av\d+)", webpage, re.I)
         if bili:
             return f"bilibili:{bili.group(1)}"
+        ig = _IG_ID.search(webpage)
+        if ig:
+            return f"instagram:{ig.group(1)}"
         try:
             parsed = urlparse(webpage)
             path = (parsed.path or "").rstrip("/")

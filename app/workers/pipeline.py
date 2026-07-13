@@ -101,6 +101,12 @@ class CollectionPipeline:
         usage = await asyncio.to_thread(get_storage_usage)
         if not usage.ready:
             raise RuntimeError("Armazenamento indisponível: limite atingido ou espaço livre insuficiente")
+
+        profile_url = (getattr(collection, "instagram_profile_url", None) or "").strip()
+        if profile_url:
+            await self._execute_instagram_profile(session, collection)
+            return
+
         await self._set_status(session, collection, "searching")
 
         context = PipelineContext.from_collection(collection)
@@ -236,6 +242,140 @@ class CollectionPipeline:
         )
         await session.commit()
 
+    async def _execute_instagram_profile(
+        self, session: AsyncSession, collection: Collection
+    ) -> None:
+        """Coleta dedicada: avatar + reels + posts de um perfil Instagram."""
+        from app.modules.discovery.instagram import (
+            discover_instagram_profile_items,
+            download_instagram_avatar,
+            parse_instagram_username,
+        )
+
+        profile_url = str(collection.instagram_profile_url or "")
+        username = parse_instagram_username(profile_url)
+        if not username:
+            raise RuntimeError("Perfil Instagram inválido")
+
+        await self._set_status(session, collection, "processing")
+        target = max(1, int(collection.quantity_requested or 1))
+        collection.progress_total = target
+        collection.progress_current = 0
+        collection.error_message = f"Instagram @{username}: preparando..."
+        await session.commit()
+
+        paths = get_storage().ensure_theme_dirs(collection.theme, "instagram")
+        downloaded = 0
+        skipped = 0
+        seen_content_keys: set[str] = set()
+        seen_phashes: list[str] = []
+
+        if bool(getattr(collection, "instagram_download_avatar", False)):
+            collection.error_message = f"Baixando foto de perfil @{username}..."
+            await session.commit()
+            avatar = await asyncio.to_thread(
+                download_instagram_avatar, username, paths["images"]
+            )
+            if avatar:
+                collection.error_message = f"Foto de perfil salva: {avatar.name}"
+            else:
+                collection.error_message = (
+                    "Foto de perfil não disponível sem login — seguindo para mídias..."
+                )
+            await session.commit()
+
+        want_reels = bool(getattr(collection, "instagram_download_reels", False))
+        want_posts = bool(getattr(collection, "instagram_download_posts", False))
+        if not want_reels and not want_posts:
+            collection.status = "completed"
+            collection.completed_at = datetime.now(timezone.utc)
+            if not collection.error_message:
+                collection.error_message = "Nenhuma opção de Reels/Posts marcada."
+            await session.commit()
+            return
+
+        collection.error_message = f"Buscando mídias de @{username}..."
+        await session.commit()
+        items = await asyncio.to_thread(
+            discover_instagram_profile_items,
+            username,
+            download_reels=want_reels,
+            download_posts=want_posts,
+            limit=target,
+        )
+        for item in items:
+            item["source"] = "instagram"
+            item["query"] = f"profile:{username}"
+
+        if not items:
+            collection.status = "completed"
+            collection.completed_at = datetime.now(timezone.utc)
+            collection.error_message = (
+                f"Nenhum Reel/post público encontrado para @{username}. "
+                "O Instagram limita listagens sem login."
+            )
+            await session.commit()
+            return
+
+        collection.progress_total = max(target, len(items))
+        await session.commit()
+
+        for index, item in enumerate(items, start=1):
+            if downloaded >= target:
+                break
+            await self._ensure_not_cancelled(session, collection)
+            title_hint = (item.get("title") or item.get("url") or "")[:70]
+            collection.error_message = (
+                f"@{username} · baixando {downloaded + 1}/{target} · "
+                f"{index}/{len(items)} · {title_hint}"
+            )
+            await session.commit()
+
+            saved = await self._try_save_item(
+                session,
+                collection,
+                item=item,
+                paths=paths,
+                media_filter=getattr(collection, "media_filter", None) or "all",
+                seen_content_keys=seen_content_keys,
+                seen_phashes=seen_phashes,
+            )
+            if saved:
+                downloaded += 1
+                collection.progress_current = downloaded
+                await session.commit()
+            else:
+                skipped += 1
+
+        collection.status = "completed"
+        collection.completed_at = datetime.now(timezone.utc)
+        if downloaded == 0:
+            collection.error_message = (
+                f"@{username}: nenhum arquivo salvo. Ignorados/filtrados: {skipped}."
+            )
+        elif downloaded < target:
+            collection.error_message = (
+                f"@{username}: {downloaded}/{target} salvos · ignorados {skipped}."
+            )
+        else:
+            collection.error_message = f"@{username}: {downloaded} mídias salvas."
+
+        await emit_event(
+            session,
+            MediaEvent.COLLECTION_COMPLETED,
+            entity_type="collection",
+            entity_id=collection.id,
+            payload={
+                "collection_id": collection.id,
+                "theme": collection.theme,
+                "downloaded": downloaded,
+                "skipped": skipped,
+                "total": collection.progress_total,
+                "instagram_profile": username,
+            },
+        )
+        await session.commit()
+
     async def _try_save_item(
         self,
         session: AsyncSession,
@@ -266,7 +406,10 @@ class CollectionPipeline:
 
         # Idioma pelo título da descoberta (ex.: só PT → rejeita título claramente EN).
         # Bilibili é majoritariamente CN/EN — não bloqueia pelo título da plataforma.
-        if languages and source != "bilibili":
+        # Perfil Instagram: baixa o que o usuário pediu, sem filtro de idioma.
+        if languages and source != "bilibili" and not getattr(
+            collection, "instagram_profile_url", None
+        ):
             from app.modules.discovery.language_filter import should_skip_for_language
 
             if should_skip_for_language(

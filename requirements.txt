@@ -17,6 +17,7 @@ fastembed>=0.4.2
 langdetect>=1.0.9
 opencv-python-headless>=4.10.0
 ultralytics>=8.3.0
+ddgs>=9.0.0
 # --- Fase 7 (escala, opcional) ---
 # asyncpg>=0.30.0
 # redis>=5.2.0

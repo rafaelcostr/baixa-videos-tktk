@@ -2,11 +2,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.schemas import CollectionCreate, CollectionResponse
+from app.api.schemas import (
+    INSTAGRAM_PROFILE_ALL_QUANTITY,
+    CollectionCreate,
+    CollectionResponse,
+    InstagramProfileCreate,
+)
 from app.core.auth import require_api_key
 from app.core.security import validate_theme
 from app.database.db import get_db
 from app.database.models import Collection
+from app.modules.discovery.instagram import parse_instagram_username
 from app.utils import slugify
 from app.workers.cancel import clear_cancel, request_cancel
 from app.workers.job_queue import job_queue
@@ -49,6 +55,10 @@ async def create_collection(
         skip_react_videos=payload.skip_react_videos,
         require_theme_relevance=payload.require_theme_relevance,
         sources=",".join(payload.sources),
+        instagram_profile_url=payload.instagram_profile_url,
+        instagram_download_avatar=payload.instagram_download_avatar,
+        instagram_download_reels=payload.instagram_download_reels,
+        instagram_download_posts=payload.instagram_download_posts,
         status="pending",
     )
     session.add(collection)
@@ -66,6 +76,73 @@ async def create_collection(
         {"collection_id": collection.id},
         job,
         label=f"collection-{collection.id}",
+    )
+    return collection
+
+
+@router.post("/instagram-profile", response_model=CollectionResponse)
+async def create_instagram_profile_collection(
+    payload: InstagramProfileCreate,
+    session: AsyncSession = Depends(get_db),
+    _: None = Depends(require_api_key),
+):
+    username = parse_instagram_username(payload.profile_url)
+    if not username:
+        raise HTTPException(status_code=400, detail="Link/usuário de perfil Instagram inválido")
+    if not (payload.download_avatar or payload.download_reels or payload.download_posts):
+        raise HTTPException(
+            status_code=400,
+            detail="Marque ao menos: foto do perfil, Reels ou Posts",
+        )
+
+    theme = f"@{username}"
+    quantity = (
+        INSTAGRAM_PROFILE_ALL_QUANTITY
+        if int(payload.quantity or 0) <= 0
+        else int(payload.quantity)
+    )
+    collection = Collection(
+        theme=theme,
+        theme_slug=slugify(f"instagram-{username}"),
+        quantity_requested=quantity,
+        languages="pt",
+        min_duration=None,
+        max_duration=payload.max_duration,
+        min_resolution_w=payload.min_resolution_w or 0,
+        min_resolution_h=payload.min_resolution_h or 0,
+        skip_duplicates=payload.skip_duplicates,
+        download_subtitles=False,
+        download_music=False,
+        save_thumbnail=payload.save_thumbnail,
+        save_comments=payload.save_comments,
+        save_stats=payload.save_stats,
+        remove_watermark=payload.remove_watermark,
+        strip_metadata=payload.strip_metadata,
+        strip_audio=False,
+        media_filter="all",
+        only_without_subtitles=False,
+        skip_react_videos=False,
+        require_theme_relevance=False,
+        sources="instagram",
+        instagram_profile_url=f"https://www.instagram.com/{username}/",
+        instagram_download_avatar=payload.download_avatar,
+        instagram_download_reels=payload.download_reels,
+        instagram_download_posts=payload.download_posts,
+        status="pending",
+    )
+    session.add(collection)
+    await session.commit()
+    await session.refresh(collection)
+    clear_cancel(collection.id)
+
+    async def job():
+        await pipeline.run(collection.id)
+
+    await job_queue.enqueue_task(
+        "collection",
+        {"collection_id": collection.id},
+        job,
+        label=f"instagram-profile-{collection.id}",
     )
     return collection
 

@@ -9,6 +9,7 @@ SOURCE_FOLDER_NAMES: dict[str, str] = {
     "youtube_shorts": "youtube",
     "youtube": "youtube",
     "bilibili": "bilibili",
+    "instagram": "instagram",
     "pinterest": "pinterest",
     "pinterest_videos": "pinterest",
     "pinterest_images": "pinterest",

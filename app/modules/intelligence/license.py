@@ -31,6 +31,8 @@ SOURCE_LICENSE_DEFAULTS: dict[str, LicenseType] = {
     "videvo": LicenseType.ROYALTY_FREE,
     "youtube_shorts": LicenseType.RESTRICTED,
     "tiktok": LicenseType.RESTRICTED,
+    "bilibili": LicenseType.RESTRICTED,
+    "instagram": LicenseType.RESTRICTED,
     "pinterest": LicenseType.UNKNOWN,
     "reddit": LicenseType.UNKNOWN,
 }

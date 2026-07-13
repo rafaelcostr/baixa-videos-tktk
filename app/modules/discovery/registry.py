@@ -6,6 +6,7 @@ from app.config import settings
 from app.modules.discovery.bilibili import discover_bilibili_items
 from app.modules.discovery.contracts import SourceAdapter, SourceMeta
 from app.modules.discovery.extra import discover_coverr_urls, discover_mixkit_urls
+from app.modules.discovery.instagram import discover_instagram_items
 from app.modules.discovery.pinterest import discover_pinterest_urls
 from app.modules.discovery.reddit import discover_reddit_urls
 from app.modules.discovery.stock import discover_pexels_urls, discover_pixabay_urls
@@ -64,6 +65,10 @@ def _build_default_registry() -> None:
         CallableAdapter(
             meta=SourceMeta("bilibili", "Bilibili", ("video",), "restricted", 85.0),
             _discover=discover_bilibili_items,
+        ),
+        CallableAdapter(
+            meta=SourceMeta("instagram", "Instagram", ("video",), "restricted", 88.0),
+            _discover=discover_instagram_items,
         ),
         CallableAdapter(
             meta=SourceMeta("pexels", "Pexels", ("video", "image"), "royalty_free", 100.0, True),

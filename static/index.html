@@ -36,6 +36,7 @@
 
     <nav class="tabs">
       <button class="tab active" data-tab="collect">Pesquisar</button>
+      <button class="tab" data-tab="instagram">Instagram</button>
       <button class="tab" data-tab="library">Biblioteca</button>
       <button class="tab" data-tab="jobs">Coletas</button>
       <button class="tab" data-tab="schedules">Agendamentos</button>
@@ -141,6 +142,63 @@
         </form>
       </section>
 
+      <section class="panel" id="panel-instagram">
+        <form id="instagram-profile-form" class="form-grid">
+          <p class="field span-2 job-meta">
+            Baixe o conteúdo de um perfil específico (Reels, posts e foto).
+            Sem login do Instagram a lista pode ser parcial (só o que está indexado publicamente).
+          </p>
+
+          <label class="field span-2">
+            <span>Link ou @ do perfil</span>
+            <input
+              type="text"
+              name="profile_url"
+              placeholder="https://www.instagram.com/usuario/ ou @usuario"
+              required
+            />
+          </label>
+
+          <label class="field">
+            <span>Quantidade máxima de mídias</span>
+            <input type="number" name="quantity" id="ig-quantity" value="50" min="1" max="500" />
+            <label class="inline-check" style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" name="quantity_all" id="ig-quantity-all" />
+              Todas as mídias disponíveis
+            </label>
+          </label>
+
+          <label class="field">
+            <span>Duração máxima (s) — vídeos</span>
+            <input type="number" name="max_duration" value="600" min="1" step="0.1" />
+          </label>
+
+          <fieldset class="field span-2">
+            <span>O que baixar deste perfil</span>
+            <div class="checks grid-checks">
+              <label><input type="checkbox" name="download_avatar" checked /> Foto do perfil</label>
+              <label><input type="checkbox" name="download_reels" checked /> Todos os Reels (vídeos)</label>
+              <label><input type="checkbox" name="download_posts" checked /> Todos os Posts (fotos e vídeos)</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="field span-2">
+            <span>Opções</span>
+            <div class="checks grid-checks">
+              <label><input type="checkbox" name="skip_duplicates" checked /> Ignorar mídias repetidas</label>
+              <label><input type="checkbox" name="save_thumbnail" checked /> Salvar miniatura</label>
+              <label><input type="checkbox" name="save_stats" checked /> Salvar estatísticas</label>
+              <label><input type="checkbox" name="strip_metadata" checked /> Remover metadados</label>
+              <label><input type="checkbox" name="remove_watermark" /> Remover logo/marca d'água</label>
+              <label><input type="checkbox" name="save_comments" /> Salvar comentários</label>
+            </div>
+          </fieldset>
+
+          <button type="submit" class="primary span-2">BAIXAR PERFIL INSTAGRAM</button>
+          <p class="result-count span-2" id="instagram-profile-result"></p>
+        </form>
+      </section>
+
       <section class="panel" id="panel-library">
         <div class="search-bar">
           <input type="search" id="library-query" placeholder='Busca híbrida: "homem em Dubai ao pôr do sol"...' />
@@ -242,6 +300,6 @@
     </article>
   </template>
 
-  <script src="/static/app.js?v=20260711a"></script>
+  <script src="/static/app.js?v=20260713e"></script>
 </body>
 </html>

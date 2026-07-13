@@ -45,6 +45,12 @@ class Collection(Base):
     skip_react_videos: Mapped[bool] = mapped_column(Boolean, default=False)
     require_theme_relevance: Mapped[bool] = mapped_column(Boolean, default=True)
 
+    # Coleta dedicada de perfil Instagram (aba Instagram).
+    instagram_profile_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    instagram_download_avatar: Mapped[bool] = mapped_column(Boolean, default=False)
+    instagram_download_reels: Mapped[bool] = mapped_column(Boolean, default=False)
+    instagram_download_posts: Mapped[bool] = mapped_column(Boolean, default=False)
+
     sources: Mapped[str] = mapped_column(Text, default="tiktok,youtube_shorts")
 
     status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
